@@ -7,6 +7,9 @@ Fontes públicas e gratuitas:
   4. Notícias de alto padrão em SP lidas pela IA (função obras-ia, modo "sp"): escritório de arquitetura,
      construtora, incorporadora, bairro e estágio.
   5. PDF oficial do alvará, quando publicado ("De Olho na Obra"): responsável técnico pelo projeto e pela execução (nome e CAU/CREA).
+  6. Diário Oficial da Cidade (edição diária em JSON): pedidos de alvará em análise (comunique-se) e despachos, semanas
+     antes de o alvará sair no relatório mensal. Também traz os alvarás de demolição (sinal de obra nova a caminho).
+Cada obra recebe uma nota de 0 a 100 (porte, encaixe, momento, concorrência e relacionamento) com os motivos.
 Não guarda nomes de proprietários pessoas físicas. Saída: dados/obras/sp_alto.json."""
 import json, os, re, io, sys, time, html, hashlib, unicodedata, urllib.request, urllib.parse
 import xml.etree.ElementTree as ET
@@ -77,7 +80,7 @@ def planilhas():
 
 def alvaras():
     import openpyxl
-    proc = {}
+    proc = {}; descs = {}
     for (ano, mes), u in planilhas():
         try:
             wb = openpyxl.load_workbook(io.BytesIO(get(u)), read_only=True)
@@ -87,6 +90,7 @@ def alvaras():
             for r in ws.iter_rows(values_only=True):
                 if not r or len(r) < 5 or not r[1] or not r[3]: continue
                 desc = str(r[3]).strip()
+                descs[desc[:90]] = descs.get(desc[:90], 0) + 1
                 if not re.search(r"Alvar|Modificativo|Conclus", desc): continue
                 if "HIS" in desc and "Exceto" not in desc: continue
                 pa = str(r[1]).strip()
@@ -97,14 +101,18 @@ def alvaras():
                 d["eventos"].append((dt, desc))
                 for s in re.findall(r"\d{11}|\d{3}\.\d{3}\.\d{4}-\d", str(r[4] or "")):
                     d["sqls"].add(re.sub(r"\D", "", s))
+    print("tipos de documento nas planilhas:", sorted(descs.items(), key=lambda x: -x[1])[:40])
     out = []
     for pa, d in proc.items():
         ev = sorted(set(d["eventos"]))
         txt = " | ".join(e for _, e in ev)
         if "Conclus" in txt: continue
-        if not re.search(r"Edifica|Reforma", txt): continue
-        tipo = "EDIFICAÇÃO NOVA" if "Edificação Nova" in txt or "Edificacao Nova" in txt else "REFORMA"
-        etapa = "EXECUÇÃO LIBERADA" if "Execução" in txt or "Execucao" in txt else "PROJETO APROVADO"
+        if not re.search(r"Edifica|Reforma|Demoli", txt): continue
+        if "Demoli" in txt and not re.search(r"Edifica|Reforma", txt):
+            tipo, etapa = "DEMOLIÇÃO", "DEMOLIÇÃO AUTORIZADA"
+        else:
+            tipo = "EDIFICAÇÃO NOVA" if "Edificação Nova" in txt or "Edificacao Nova" in txt else "REFORMA"
+            etapa = "EXECUÇÃO LIBERADA" if "Execução" in txt or "Execucao" in txt else "PROJETO APROVADO"
         out.append({"processo": pa, "sei": d["sei"], "tipo": tipo, "etapa": etapa, "eventos": ev, "sqls": sorted(d["sqls"])[:6],
                     "data": ev[-1][0], "primeira": ev[0][0]})
     print("alvarás (processos, sem HIS/HMP e sem conclusão):", len(out))
@@ -320,6 +328,59 @@ def responsaveis(itens, rtc, minutos=12):
         if emp and not o.get("construtora"): o["construtora"] = emp[0]["nome"]
     print(f"responsáveis técnicos: {lidos} alvarás consultados hoje, {pdfs} PDFs publicados, {n} obras com responsável identificado")
 
+# ------------------------------------------------------------------ 6. nota da oportunidade (0 a 100, com os motivos)
+MOMENTO = {"PROJETO APROVADO": (25, "projeto aprovado, ainda sem execução"), "PEDIDO EM ANÁLISE": (23, "pedido de alvará em análise na Prefeitura"),
+           "APROVAÇÃO": (22, "em aprovação"), "PROJETO": (20, "ainda em projeto"), "DEMOLIÇÃO AUTORIZADA": (20, "demolição autorizada: obra nova a caminho"),
+           "LICENCIAMENTO": (15, "em licenciamento"), "ANÚNCIO": (14, "obra anunciada"), "LANÇAMENTO": (12, "lançamento"),
+           "EM OBRAS": (3, "já em obras"), "INAUGURADA": (0, "inaugurada")}
+USOS_FIT = re.compile(r"VAREJO|LOJA|CL[IÍ]NICA|SA[UÚ]DE|CORPORATIVO|ESCRIT|HOTEL|RESTAURANTE|COMERCIAL|N[AÃ]O RESIDENCIAL|EDUCA", re.I)
+def _dias(d):
+    try: return (HOJE - datetime.fromisoformat(str(d)[:10]).date()).days
+    except Exception: return 999
+def nota(o):
+    pos, neg = [], []
+    # porte (0-25)
+    a = o.get("area_m2") or o.get("area_terreno") or 0; v = o.get("valor") or 0
+    if a >= 3000 or v >= 30e6: p = 25
+    elif a >= 1500 or v >= 10e6: p = 20
+    elif a >= 800 or v >= 3e6: p = 15
+    elif a >= 450: p = 10
+    elif a: p = 5
+    else: p = 8
+    if p >= 15: pos.append((p, ("terreno de %s m²" % f"{a:,.0f}".replace(",", ".")) if o.get("area_terreno") and not o.get("area_m2") else ("%s m²" % f"{a:,.0f}".replace(",", ".")) if a else ("investimento de R$ %s" % (f"{v/1e9:.1f} bi".replace(".", ",") if v >= 1e9 else f"{v/1e6:.0f} mi"))))
+    elif a and p <= 5: neg.append("porte pequeno")
+    # encaixe com a SAAG (0-20)
+    uso = str(o.get("uso") or o.get("segmento") or "")
+    if o.get("residencia_pf") and (o.get("nobre") or str(o.get("zona") or "").startswith("ZER")): e = 20; pos.append((e, "residência em área nobre"))
+    elif USOS_FIT.search(uso) and (o.get("nobre") or o.get("alto")): e = 16; pos.append((e, uso.lower() + " de alto padrão"))
+    elif o.get("alto"): e = 12
+    elif o.get("nobre"): e = 8
+    else: e = 3; neg.append("fora das regiões de alto padrão")
+    # momento (0-25)
+    m, txt = MOMENTO.get(o.get("estagio"), (8, ""))
+    if o.get("estagio") == "EXECUÇÃO LIBERADA":
+        m, txt = (14, "execução liberada há pouco") if _dias(o.get("atualizado")) <= 60 else (7, "")
+        if not txt: neg.append("execução liberada há mais de 2 meses")
+    if _dias(o.get("atualizado")) > 180: m -= 6; neg.append("sem novidade há mais de 6 meses")
+    if txt and m >= 14: pos.append((m, txt))
+    if o.get("estagio") == "EM OBRAS": neg.append("já em obras")
+    # concorrência (0-20)
+    if o.get("construcao_propria"): c = 0; neg.append("incorporadora com construção própria")
+    elif o.get("construtora"): c = 2; neg.append("construtora já definida")
+    elif o.get("execucao_outro"): c = 7; neg.append("execução com outro responsável técnico")
+    else: c = 20; pos.append((c, "sem construtora definida"))
+    # relacionamento / caminho até o decisor (0-10)
+    arq = o.get("arquitetura")
+    if arq and arq in SEG: r = 10; pos.append((r, "escritório acompanhado: " + arq))
+    elif arq: r = 7; pos.append((r, "arquiteto identificado: " + arq))
+    elif any(x.get("vinculo") in ("projeto", "ambos") for x in o.get("rts") or []): r = 5; pos.append((r, "autor do projeto identificado no alvará"))
+    elif o.get("requerente") or o.get("incorporadora"): r = 4
+    else: r = 0
+    n = max(0, min(100, p + e + m + c + r))
+    if o.get("construcao_propria"): n = min(n, 30)
+    mot = [t for _, t in sorted(pos, key=lambda x: -x[0])][:4] + [("— " + t) for t in neg[:2]]
+    return n, mot
+
 # ------------------------------------------------------------------ principal
 def main():
     lotes = json.load(open(LOTES)) if os.path.exists(LOTES) else {}
@@ -370,6 +431,32 @@ def main():
         print("FALHA alvarás", e)
         antes = [o for o in anterior.values() if o.get("origem") == "alvara"]; itens += antes; fontes["alvaras"] = f"mantido ({len(antes)})"
     json.dump(lotes, open(LOTES, "w"), ensure_ascii=False, separators=(",", ":"))
+    # Diário Oficial: pedidos em análise e despachos do licenciamento
+    try:
+        import sp_diario
+        dos = sp_diario.coleta(f"{DIR}/sp_diario.json", max_dias=int(os.environ.get("SP_DO_DIAS", "12")))
+        por = {o["processo"]: o for o in itens if o.get("origem") == "alvara"}
+        lig = sozinhos = 0
+        for pr, r in dos.items():
+            evs = [f"{e[0]} · Diário Oficial: {e[1]} · {e[2]}" for e in r["eventos"]]
+            link = next((e[3] for e in reversed(r["eventos"]) if e[3]), None)
+            fonte = {"t": "Diário Oficial da Cidade — despacho do licenciamento", "url": link, "veiculo": "Diário Oficial de SP", "data": r["data"]}
+            o = por.get(pr)
+            if o:
+                lig += 1
+                o["eventos"] = sorted(set(o.get("eventos", []) + evs))[-6:]
+                o["pedido_desde"] = r["primeira"]; o["fontes"].append(fonte)
+                if r.get("requerente"): o["requerente"] = r["requerente"]
+                continue
+            if r["etapa"] == "INDEFERIDO": continue
+            sozinhos += 1
+            emp = r.get("requerente")
+            itens.append({"id": "SPD" + re.sub(r"\W", "", pr), "origem": "diario", "obra": f"{r['tipo']} · {r['etapa']}" + (f" · {emp.upper()}" if emp else ""),
+                          "tipo": r["tipo"], "estagio": r["etapa"], "processo": pr, "sei": r.get("sei"), "requerente": emp,
+                          "eventos": evs[-6:], "atualizado": r["data"], "criado": r["primeira"], "pedido_desde": r["primeira"],
+                          "alto": bool(emp) and not propria(emp), "nobre": False, "fontes": [fonte]})
+        fontes["diario"] = len(dos); print(f"Diário Oficial: {lig} ligados a alvarás, {sozinhos} pedidos ainda sem alvará")
+    except Exception as e: print("FALHA Diário Oficial", e)
     # licenças ambientais
     for l in licencas():
         itens.append({"id": l["id"], "origem": "licenca", "obra": (l["nome"] or "EMPREENDIMENTO").upper(), "estagio": "LICENCIAMENTO", "uso": (l.get("categoria") or "").upper() or None,
@@ -398,6 +485,7 @@ def main():
         o["segmento"] = o.get("uso") or "OUTROS"
         o["construcao_propria"] = propria(o.get("incorporadora")) or propria(o.get("construtora"))
         o["sem_construtora"] = not o.get("construtora") and not o["construcao_propria"]
+        o["nota"], o["motivos"] = nota(o)
         o["codigo"] = "SP" + hashlib.sha1(o["id"].encode()).hexdigest()[:6].upper()
         pv = anterior.get(o["id"], {}).get("primeira_vez")
         o["primeira_vez"] = pv or (min(str(o.get("criado") or o.get("atualizado") or HOJE)[:10], HOJE.isoformat()) if not anterior else HOJE.isoformat())
