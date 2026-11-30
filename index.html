@@ -2,6 +2,19 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<script>/* mudança de endereço: github.io -> saag-orcalivre.netlify.app (leva os dados salvos só no navegador) */
+(function(){var N='https://saag-orcalivre.netlify.app',G='https://matheuscivil7-cmd.github.io',K=/^(orcalivre|nx_ia)/;
+function coleta(){var d={},n=0;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(K.test(k)){var v=localStorage.getItem(k);if(k==='orcalivre.docs'&&(v==='[]'||!v))continue;if(k==='orcalivre.docs')n++;d[k]=v;}}}catch(e){}return n?d:null;}
+if(location.origin===G){var d=coleta();if(!d){location.replace(N+'/'+location.search+location.hash);return;}
+document.addEventListener('DOMContentLoaded',function(){var o=document.createElement('div');o.id='olmv';o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(11,16,32,.92);display:grid;place-items:center;font:15px/1.5 system-ui,sans-serif;color:#fff;padding:16px';
+o.innerHTML='<div style="max-width:440px;background:#161f2e;border-radius:14px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.5)"><h2 style="margin:0 0 8px;font-size:20px">O OrçaLivre mudou de endereço</h2><p style="margin:0 0 16px;color:#c7cfdc">Agora o endereço é <b>saag-orcalivre.netlify.app</b>. Você tem orçamentos salvos só neste navegador; clique abaixo para levá-los para o novo endereço.</p><button id="olgo" style="background:#28939C;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 15px system-ui;cursor:pointer">Abrir o novo endereço com meus orçamentos</button><p id="olst" style="margin:12px 0 0;color:#9aa6b8;font-size:13px"></p></div>';
+document.body.appendChild(o);var w=null;
+window.addEventListener('message',function(e){if(e.origin!==N)return;if(e.data==='olmig-ready'&&w)w.postMessage({olmig:d},N);if(e.data==='olmig-ok'){document.getElementById('olst').textContent='Pronto! Seus orçamentos foram copiados para o novo endereço. Pode fechar esta aba.';}});
+document.getElementById('olgo').onclick=function(){w=window.open(N+'/?olmig=1','_blank');document.getElementById('olst').textContent=w?'Copiando...':'O navegador bloqueou a nova janela. Permita pop-ups e tente de novo.';};});return;}
+if(location.origin===N&&/[?&]olmig=1/.test(location.search)&&window.opener){window.addEventListener('message',function(e){if(e.origin!==G||!e.data||!e.data.olmig)return;var o=e.data.olmig;
+try{for(var k in o){if(k==='orcalivre.docs'){var a=JSON.parse(localStorage.getItem(k)||'[]'),b=JSON.parse(o[k]||'[]');b.forEach(function(x){if(x&&!a.some(function(y){return y&&y.id===x.id}))a.push(x);});localStorage.setItem(k,JSON.stringify(a));}else if(localStorage.getItem(k)==null)localStorage.setItem(k,o[k]);}}catch(err){}
+try{window.opener.postMessage('olmig-ok',G);}catch(err){}location.replace(N+'/');});
+window.opener.postMessage('olmig-ready',G);}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>OrçaLivre</title>
 <meta name="description" content="Orçamento de obras gratuito com SINAPI (27 estados, desonerado e não desonerado), curva ABC, BDI, cronograma e relatórios.">
