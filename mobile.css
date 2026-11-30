@@ -1,0 +1,72 @@
+/* OrçaLivre · ajustes para celular (carregado por último) */
+@media (max-width:720px){
+  /* grades que estouravam a largura da tela */
+  .spgrid{grid-template-columns:minmax(0,1fr)!important}
+  .splist,.spside,.spgrid>*{min-width:0}
+  .splist{grid-template-columns:minmax(0,1fr)!important}
+  .spc{grid-template-columns:minmax(0,1fr)!important;min-width:0}
+  .spc .c3{flex-wrap:wrap!important;gap:8px!important}
+  .uxbody{padding-bottom:84px}
+  .uxh1 h1{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+  .nxfab{width:50px!important;height:50px!important;right:14px!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important}
+
+  /* tela de login: cabeçalho compacto em cima do formulário */
+  .lgw{display:block!important;overflow:auto!important}
+  .lgw .art{padding:20px 18px 22px!important;min-height:0!important;display:block!important}
+  .lgw .art h1{font-size:24px!important;margin:16px 0 0!important}
+  .lgw .art .lead,.lgw .art .feats,.lgw .art .foot{display:none!important}
+  .lgw .side2{padding:18px 14px 28px!important;display:block!important}
+  .lgw .card{margin:0 auto}
+
+  /* planilha: cada linha vira um cartão */
+  .uxbody .ofsheet #ofScroll{overflow:visible!important;max-height:none!important}
+  .ofsheet .scroll:not(#ofScroll) table.ofp:not(:has(tbody tr.hint)){min-width:620px}
+  .ofsheet .scroll:not(#ofScroll) table.ofp:has(tbody tr.hint) thead{display:none}
+  #ofScroll table.ofp{display:block;width:100%!important;min-width:0!important;table-layout:auto}
+  #ofScroll .ofp thead{display:none}
+  #ofScroll .ofp tbody{display:block}
+  #ofScroll .ofp tr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px 6px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
+  #ofScroll .ofp tr>td{display:block;padding:0!important;border:0!important;min-width:0;width:auto!important;max-width:none!important;white-space:normal}
+  #ofScroll .ofp tr.v>td:nth-child(1){grid-area:1/1/2/3;font-weight:700}
+  #ofScroll .ofp tr.v>td:nth-child(2){grid-area:1/3/2/7}
+  #ofScroll .ofp tr.v>td:nth-child(3){grid-area:1/7/2/12;text-align:right;color:var(--muted);font-size:11px}
+  #ofScroll .ofp tr.hint>td,#ofScroll .ofp tr:not(.v):not(.e):not(.s)>td{grid-column:1/-1}
+  #ofScroll .ofp tr>td:nth-child(10){grid-area:1/12/2/13;justify-self:end}
+  #ofScroll .ofp tr.v>td:nth-child(4){grid-area:2/1/3/13;font-size:12.5px;line-height:1.35}
+  #ofScroll .ofp tr.v>td:nth-child(5){grid-area:3/1/4/3}
+  #ofScroll .ofp tr.v>td:nth-child(6){grid-area:3/3/4/6}
+  #ofScroll .ofp tr.v>td:nth-child(7){grid-area:3/6/4/9}
+  #ofScroll .ofp tr.v>td:nth-child(8){display:none}
+  #ofScroll .ofp tr.v>td:nth-child(9){grid-area:3/9/4/13}
+  #ofScroll .ofp tr.v>td:nth-child(n+5):nth-child(-n+9){text-align:right;font-size:12.5px}
+  #ofScroll .ofp tr.v>td:nth-child(5){text-align:left}
+  #ofScroll .ofp tr.v>td:nth-child(5)::before{content:"Und"}
+  #ofScroll .ofp tr.v>td:nth-child(6)::before{content:"Quant."}
+  #ofScroll .ofp tr.v>td:nth-child(7)::before{content:"Valor unit."}
+  #ofScroll .ofp tr.v>td:nth-child(9)::before{content:"Total c/ BDI"}
+  #ofScroll .ofp tr.v>td:nth-child(n+5):nth-child(-n+9)::before{display:block;font:600 9.5px var(--f-body);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:1px}
+  #ofScroll .ofp tr.v input.qin{width:100%!important;min-width:0;text-align:right}
+  #ofScroll .ofp tr.e>td,#ofScroll .ofp tr.s>td{display:none}
+  #ofScroll .ofp tr.e>td:nth-child(1),#ofScroll .ofp tr.s>td:nth-child(1){display:flex;align-items:center;gap:6px;grid-area:1/1/2/3;font-weight:700}
+  #ofScroll .ofp tr.e>td:nth-child(4),#ofScroll .ofp tr.s>td:nth-child(4){display:block;grid-area:1/3/2/12}
+  #ofScroll .ofp tr.e>td:nth-child(10),#ofScroll .ofp tr.s>td:nth-child(10){display:block}
+  #ofScroll .ofp tr.e>td:nth-child(9),#ofScroll .ofp tr.s>td:nth-child(9){display:block;text-align:right;font-weight:700;font-size:12.5px}
+  #ofScroll .ofp tr.e input.hin,#ofScroll .ofp tr.s input.hin{width:100%;min-width:0}
+  #ofScroll .ofp tr.e{background:#f3f1ff;box-shadow:inset 4px 0 0 #7c5cf6}
+  #ofScroll .ofp tr.s{background:#f7f8ff;box-shadow:inset 4px 0 0 #4f7cff}
+  #ofScroll .ofp tr.e>td,#ofScroll .ofp tr.s>td{background:transparent!important;box-shadow:none!important}
+  #ofScroll .ofp tr.e>td:nth-child(4) .hin{width:100%!important}
+  #ofScroll .ofp tr.e>td:nth-child(4) .uxpct{position:static;transform:none;margin-top:4px}
+  #ofScroll .ofp tr.e>td:nth-child(9),#ofScroll .ofp tr.s>td:nth-child(9){grid-area:2/1/3/13}
+  .ofsum{position:static!important}
+  .uxtip{display:none!important}
+  .ofsum{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;text-align:left!important}
+  .ofsum>div{min-width:0;text-align:left!important}
+  .ofsum>div b{display:block;text-align:left!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ofsum>.pv{grid-column:1/-1}
+}
+@media (max-width:380px){
+  .uxkp{grid-template-columns:1fr!important}
+  .uxkp>*{grid-column:auto!important}
+  .uxkp .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+}
