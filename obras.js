@@ -399,6 +399,7 @@ function eqPainel(){ if(!eqLogado()) return `<div class="eqp"><span class="ic">$
     <div class="eqa"><input id="eqNome" placeholder="Nome da nova equipe"><button class="btn sm" data-act="eqCriar">Criar equipe</button><input id="eqCod" placeholder="Código" style="width:110px;text-transform:uppercase"><button class="btn sm" data-act="eqEntrar">Entrar</button>${e?`<button class="btn sm ghost" data-act="eqSair">Sair</button>`:''}</div></div>`; }
 
 /* ================================================================ acompanhar / minhas oportunidades */
+const PERDAS=['Preço','Prazo','Escolheram outra construtora','Cliente desistiu ou adiou a obra','Sem retorno do contato','Fora do perfil da SAAG','Outro'];
 const ETAPAS=[['prospeccao','Prospecção'],['contato','Contato feito'],['reuniao','Visita / reunião'],['proposta','Proposta enviada'],['negociacao','Negociação'],['ganha','Ganha'],['perdida','Perdida']];
 ACT.opSeguir=async d=>{ const ja=seguida(d.id);
   if(ja){ await Store.del(ja.id); toast('Removida das suas oportunidades.'); }
@@ -423,7 +424,7 @@ function cardHTML(){ const m=minhas().find(x=>x.id===S.opc); if(!m) return dlg('
    `<div class="stack" style="gap:12px"><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
      <label class="field"><span>Nível de prospecção</span><select data-opm="prosp"><option value="">Sem marcador</option>${Object.entries(PZ).map(([k,[l]])=>`<option value="${k}" ${m.prosp===k?'selected':''}>${l}</option>`).join('')}</select></label>
      <label class="field"><span>Etapa</span><select data-opm="etapa">${ETAPAS.map(([k,l])=>`<option value="${k}" ${m.etapa===k?'selected':''}>${l}</option>`).join('')}</select></label>
-     <label class="field"><span>Próximo follow-up</span><input type="date" data-opm="follow" value="${esc(m.follow||'')}"></label>
+     ${m.etapa==='perdida'?`<label class="field" style="grid-column:1/-1"><span>Motivo da perda</span><select data-opm="perda"><option value="">Escolha o motivo</option>${PERDAS.map(p=>`<option ${m.perda===p?'selected':''}>${p}</option>`).join('')}</select></label>`:''}<label class="field"><span>Próximo follow-up</span><input type="date" data-opm="follow" value="${esc(m.follow||'')}"></label>
      <label class="field"><span>Responsável</span><input data-opm="resp" value="${esc(m.resp||'')}" placeholder="Quem cuida"></label>
      <label class="field"><span>Valor da nossa proposta (R$)</span><input data-opm="proposta" value="${m.proposta?R(m.proposta):''}" inputmode="decimal"></label>
      <label class="field" style="grid-column:span 2"><span>Orçamento vinculado</span><select data-opm="orc"><option value="">Nenhum</option>${orcs.map(o=>`<option value="${o.id}" ${m.orc===o.id?'selected':''}>${esc(o.nome)}</option>`).join('')}</select></label></div>
@@ -436,7 +437,7 @@ ACT.opAbrirOrc=d=>{ closeModal(); ACT.open({id:d.id}); };
 ACT.opCtAdd=async()=>{ const m=minhas().find(x=>x.id===S.opc); if(!m) return; m.contatos=[...(m.contatos||[]),{nome:'',cargo:'',tel:'',email:''}]; await Store.save(m); remodal(); };
 ACT.opCtDel=async d=>{ const m=minhas().find(x=>x.id===S.opc); if(!m) return; m.contatos=(m.contatos||[]).filter((_,i)=>i!==+d.i); await Store.save(m); remodal(); };
 document.addEventListener('change',async e=>{ const t=e.target; const m=minhas().find(x=>x.id===S.opc); if(!m||$('#modal').hidden) return;
-  const f=t.dataset.opm; if(f){ m[f]=f==='proposta'?(num(t.value)||null):t.value; await Store.save(m); if(f==='prosp'){ m.prosp_em=new Date().toISOString().slice(0,10); remodal(); } if(['etapa','follow','proposta','prosp'].includes(f)) render(); return; }
+  const f=t.dataset.opm; if(f){ m[f]=f==='proposta'?(num(t.value)||null):t.value; await Store.save(m); if(f==='prosp'){ m.prosp_em=new Date().toISOString().slice(0,10); remodal(); } if(f==='etapa'){ m.etapa_em=hoje(); await Store.save(m); remodal(); } if(['etapa','follow','proposta','prosp'].includes(f)) render(); return; }
   if(t.dataset.opc!=null){ const c=(m.contatos||[])[+t.dataset.opc]; if(c){ c[t.dataset.k]=t.value; await Store.save(m); } } });
 
 /* ================================================================ buscas salvas, filtros rápidos e exportação */
@@ -461,25 +462,40 @@ async function carregarSP(){ if(SPD.st==='ok'||SPD.st==='load') return; SPD.st='
     SPD.itens=(j.itens||[]).map(o=>({...o,_t:N([o.obra,o.arquitetura,o.construtora,o.incorporadora,o.bairro,o.endereco,o.uso,o.detalhes,o.tipo,o.processo,...(o.rts||[]).map(r=>r.nome+' '+(r.registro||''))].join(' '))})); SPD.meta=j; SPD.st='ok'; }
   catch(e){ SPD.st='err'; }
   if(S.view==='opSP'||S.view==='opMinhas'||S.view==='opRel') render(); }
-const SPEST={'PROJETO APROVADO':'#0f9d74','EXECUÇÃO LIBERADA':'#e0464e','LICENCIAMENTO':'#c27a06','ANÚNCIO':'#8b5cf6','PROJETO':'#4f7cff','APROVAÇÃO':'#0f9d74','LANÇAMENTO':'#c27a06','EM OBRAS':'#e0464e','INAUGURADA':'#6b7385'};
-const SPORIG={alvara:['Alvará','#0f9d74'],licenca:['Licença ambiental','#c27a06'],noticia:['Notícia','#7c5cf6']};
+const SPEST={'PEDIDO EM ANÁLISE':'#0e7490','DEMOLIÇÃO AUTORIZADA':'#a16207','PROJETO APROVADO':'#0f9d74','EXECUÇÃO LIBERADA':'#e0464e','LICENCIAMENTO':'#c27a06','ANÚNCIO':'#8b5cf6','PROJETO':'#4f7cff','APROVAÇÃO':'#0f9d74','LANÇAMENTO':'#c27a06','EM OBRAS':'#e0464e','INAUGURADA':'#6b7385'};
+const SPORIG={diario:['Diário Oficial','#0e7490'],alvara:['Alvará','#0f9d74'],licenca:['Licença ambiental','#c27a06'],noticia:['Notícia','#7c5cf6']};
 const spProprias=()=>lg('orcalivre.sp.proprias',null)||(SPD.meta?.proprias)||[];
 const spPropria=o=>{ const t=N([o.incorporadora,o.construtora].join(' ')); return !!t.trim()&&spProprias().some(p=>p&&new RegExp('\\b'+N(p).replace(/[^A-Z0-9 ]/g,'')+'\\b').test(t)); };
 const spRtP=o=>(o.rts||[]).find(r=>r.vinculo==='projeto'||r.vinculo==='ambos');
 const SPRTV={projeto:'Autor / responsável pelo projeto',execucao:'Responsável técnico pela execução',ambos:'Autor do projeto e responsável pela execução'};
-const SPFASE=new Set(['PROJETO','APROVAÇÃO','PROJETO APROVADO','LICENCIAMENTO','ANÚNCIO','LANÇAMENTO']);
-const SP0={q:'',aba:'fase',arq:'',orig:'',est:'',uso:'',bairro:'',per:'365',ord:'rec',n:30};
+const SPFASE=new Set(['PEDIDO EM ANÁLISE','DEMOLIÇÃO AUTORIZADA','PROJETO','APROVAÇÃO','PROJETO APROVADO','LICENCIAMENTO','ANÚNCIO','LANÇAMENTO']);
+const SP0={q:'',aba:'fase',arq:'',orig:'',est:'',uso:'',bairro:'',per:'365',nmin:'0',ord:'nota',n:30};
 S.sp=Object.assign({},SP0,lg('orcalivre.sp.f',{}),{n:30});
-const SPABAS=[['fase','Fase ideal p/ contato','Alto padrão, sem construtora e ainda em projeto, aprovação ou lançamento — momento de procurar o arquiteto'],['opor','Oportunidades','Alto padrão sem construtora definida'],['aprov','Projeto aprovado','Alvará de aprovação ainda sem execução — melhor momento'],['arq','Com arquiteto','Escritório de arquitetura identificado nas notícias'],['todas','Toda a cidade','Sem filtro de padrão nem de construtora']];
-const spBase=(o,aba)=>aba==='todas'?true:!!o.alto&&(aba==='fase'?(!o.construtora&&!spPropria(o)&&!o.execucao_outro&&SPFASE.has(o.estagio)):aba==='opor'?(!o.construtora&&!spPropria(o)):aba==='aprov'?o.estagio==='PROJETO APROVADO':aba==='arq'?!!(o.arquitetura||spRtP(o)):true);
+if(!lg('orcalivre.sp.v2',0)){ S.sp.ord='nota'; ls('orcalivre.sp.v2',1); }
+let NCK=1;
+const NCFG0={parceiros:[],bairros:[],min:70};
+const ncfg=()=>Object.assign({},NCFG0,lg('orcalivre.sp.nota',{}));
+const spNota=o=>{ if(o._nc&&o._nc.k===NCK) return o._nc; const c=ncfg(); let n=+o.nota||0; const ex=[];
+  const nomes=[o.arquitetura,...(o.rts||[]).map(r=>r.nome)].filter(Boolean).map(N);
+  if(c.parceiros.some(p=>{ const k=N(p).trim(); return k.length>2&&nomes.some(x=>x.includes(k)); })){ n+=8; ex.push('escritório parceiro da SAAG'); }
+  if(o.bairro&&c.bairros.some(b=>N(b).trim()===N(o.bairro).trim())){ n+=5; ex.push('perto de obra da SAAG'); }
+  const r={n:Math.max(0,Math.min(100,n)),m:[...ex,...(o.motivos||[])],k:NCK}; try{ Object.defineProperty(o,'_nc',{value:r,writable:true,configurable:true,enumerable:false}); }catch(e){} return r; };
+const nCor=n=>n>=75?'#0f9d74':n>=55?'#c27a06':'#8a91a6';
+const nBadge=o=>{ const r=spNota(o); return `<span class="ntb" style="--nc:${nCor(r.n)}" title="Nota da oportunidade (0 a 100): ${esc(r.m.join('; '))}">${r.n}</span>`; };
+const spVisto=()=>lg('orcalivre.sp.visto','')||new Date(Date.now()-7*864e5).toISOString().slice(0,10);
+const spAviso=()=>{ const v=spVisto(), c=ncfg(); const L=SPD.itens.filter(o=>String(o.primeira_vez||'')>v&&spNota(o).n>=c.min); if(!L.length) return '';
+  return `<div class="spav">${io('bell',18)}<div><b>${L.length} obra${L.length>1?'s':''} nova${L.length>1?'s':''} com nota ${c.min} ou mais</b> desde ${fd(v)}<small>${esc(L.sort((a,b)=>spNota(b).n-spNota(a).n).slice(0,3).map(o=>o.obra).join(' · '))}</small></div><button class="btn sm primary" data-act="spSet" data-k="aba" data-v="novas">Ver</button><button class="btn sm" data-act="spVistoOk">Marcar como vistas</button></div>`; };
+const spNotaH=x=>{ const r=spNota(x); return `<div class="ntf"><span class="ntb lg" style="--nc:${nCor(r.n)}">${r.n}</span><div><b>Nota da oportunidade</b> <span class="note">(0 a 100: porte, encaixe com a SAAG, momento, concorrência e caminho até o decisor)</span><ul>${r.m.map(t=>`<li class="${t.startsWith('—')?'neg':''}">${esc(t.replace(/^— /,''))}</li>`).join('')}</ul></div></div>`; };
+const SPABAS=[['novas','Novas para você','Entraram no radar desde a sua última visita, com nota acima do mínimo'],['fase','Fase ideal p/ contato','Alto padrão, sem construtora e ainda em projeto, aprovação ou lançamento — momento de procurar o arquiteto'],['opor','Oportunidades','Alto padrão sem construtora definida'],['aprov','Projeto aprovado','Alvará de aprovação ainda sem execução — melhor momento'],['arq','Com arquiteto','Escritório de arquitetura identificado nas notícias'],['todas','Toda a cidade','Sem filtro de padrão nem de construtora']];
+const spBase=(o,aba)=>aba==='todas'?true:aba==='novas'?(String(o.primeira_vez||'')>spVisto()&&spNota(o).n>=ncfg().min):!!o.alto&&(aba==='fase'?(!o.construtora&&!spPropria(o)&&!o.execucao_outro&&SPFASE.has(o.estagio)):aba==='opor'?(!o.construtora&&!spPropria(o)):aba==='aprov'?o.estagio==='PROJETO APROVADO':aba==='arq'?!!(o.arquitetura||spRtP(o)):true);
 function spFiltra(F,ignora){ const terms=N(F.q).split(/\s+/).filter(w=>w.length>1); const per=+F.per||0; const ig=k=>ignora===k;
   const L=SPD.itens.filter(o=>(ig('aba')||spBase(o,F.aba))&&(ig('orig')||!F.orig||o.origem===F.orig)&&(ig('est')||!F.est||o.estagio===F.est)&&(ig('uso')||!F.uso||(o.uso||'')===F.uso)
-    &&(ig('bairro')||!F.bairro||(o.bairro||'')===F.bairro)&&(ig('arq')||!F.arq||N(o.arquitetura||'')===N(F.arq))&&(ig('per')||!per||dias(o.atualizado)<=per)&&terms.every(w=>o._t.includes(w)));
-  const ord={rec:(a,b)=>String(b.atualizado||'').localeCompare(String(a.atualizado||'')),terreno:(a,b)=>(b.area_terreno||b.area_m2||0)-(a.area_terreno||a.area_m2||0),
+    &&(ig('bairro')||!F.bairro||(o.bairro||'')===F.bairro)&&(ig('arq')||!F.arq||N(o.arquitetura||'')===N(F.arq))&&(ig('per')||!per||dias(o.atualizado)<=per)&&(ig('nmin')||!+F.nmin||spNota(o).n>=+F.nmin)&&terms.every(w=>o._t.includes(w)));
+  const ord={nota:(a,b)=>spNota(b).n-spNota(a).n||String(b.atualizado||'').localeCompare(String(a.atualizado||'')),rec:(a,b)=>String(b.atualizado||'').localeCompare(String(a.atualizado||'')),terreno:(a,b)=>(b.area_terreno||b.area_m2||0)-(a.area_terreno||a.area_m2||0),
     novo:(a,b)=>String(b.primeira_vez||'').localeCompare(String(a.primeira_vez||''))||String(b.atualizado||'').localeCompare(String(a.atualizado||'')),
     etapa:(a,b)=>(SPRANK[a.estagio]??9)-(SPRANK[b.estagio]??9)||String(b.atualizado||'').localeCompare(String(a.atualizado||''))}[F.ord]||(()=>0);
   return L.sort(ord); }
-const SPRANK={'PROJETO APROVADO':0,'APROVAÇÃO':1,'PROJETO':2,'LICENCIAMENTO':3,'ANÚNCIO':4,'LANÇAMENTO':5,'EXECUÇÃO LIBERADA':6,'EM OBRAS':7};
+const SPRANK={'PEDIDO EM ANÁLISE':0.5,'DEMOLIÇÃO AUTORIZADA':1.5,'PROJETO APROVADO':0,'APROVAÇÃO':1,'PROJETO':2,'LICENCIAMENTO':3,'ANÚNCIO':4,'LANÇAMENTO':5,'EXECUÇÃO LIBERADA':6,'EM OBRAS':7};
 const spCap=s=>{ s=String(s||'').toLowerCase(); return s.charAt(0).toUpperCase()+s.slice(1); };
 const spSel=(k,lab,opts,val,dica='')=>{ const mud=String(val)!==String(SP0[k]);
   return `<div class="spf ${mud?'on':''}"><div class="h"><label for="spf_${k}">${lab}</label>${mud?`<button data-act="spTira" data-k="${k}" title="Voltar ao padrão">${io('x',11)} limpar</button>`:dica?`<span title="${esc(dica)}">?</span>`:''}</div>
@@ -504,9 +520,9 @@ function spCard(o){ const ec=SPEST[o.estagio]||'#8b5cf6', og=SPORIG[o.origem]||[
   const rp=spRtP(o);
   const quem=[o.arquitetura?`<span title="Escritório de arquitetura">${io('pred',12)} ${esc(o.arquitetura)}</span>`:rp?`<span title="Responsável técnico pelo projeto (alvará oficial)">${io('pred',12)} Projeto: ${esc(rp.nome)}</span>`:'',o.incorporadora?`<span title="Incorporadora">${io('user',12)} ${esc(o.incorporadora)}</span>`:'',o.construtora?`<span title="Construtora">${io('list',12)} ${esc(o.construtora)}</span>`:''].filter(Boolean).join('');
   return `<article class="spc" style="--ec:${ec}" data-act="spFicha" data-id="${esc(o.id)}">
-    <div class="c1"><span class="est">${esc(o.estagio||'')}</span><span class="dt2">${fd(o.atualizado)}</span></div>
+    <div class="c1">${nBadge(o)}<span class="est">${esc(o.estagio||'')}</span><span class="dt2">${fd(o.atualizado)}</span></div>
     <div class="c2"><div class="tg"><span class="org" style="color:${og[1]}">${og[0]}</span>${nv?'<span class="nv">NOVA</span>':''}${String(o.zona||'').startsWith('ZER')?'<span class="cf" style="--cc:#0f9d74" title="Zona Exclusivamente Residencial">ZER</span>':''}${pr?'<span class="cf" style="--cc:#6b7385">construção própria</span>':o.execucao_outro&&!o.construtora?'<span class="cf" style="--cc:#c27a06" title="O alvará tem um responsável pela execução diferente do autor do projeto">execução com outro RT</span>':!o.construtora?'<span class="cf" style="--cc:#0f9d74">sem construtora</span>':''}${o.uso?`<span class="u">${esc(o.uso.toLowerCase())}</span>`:''}</div>
-      <h4>${esc(o.obra||'')}</h4>${o.detalhes?`<div class="dt">${esc(o.detalhes)}</div>`:''}
+      <h4>${esc(o.obra||'')}</h4>${spNota(o).m.some(t=>!t.startsWith('—'))?`<div class="why">${esc(spNota(o).m.filter(t=>!t.startsWith('—')).slice(0,3).join(' · '))}</div>`:''}${o.detalhes?`<div class="dt">${esc(o.detalhes)}</div>`:''}
       <div class="mt"><span>${io('map',12)} ${esc(o.bairro||'São Paulo')}</span>${porte?`<span>${porte}</span>`:''}${quem}</div></div>
     <div class="c3">${o.valor?`<div class="val">${brlc(o.valor)}</div>`:''}${pzSel(o.id)}<button class="btn sm ${seg?'on':''}" data-act="opSeguir" data-id="${esc(o.id)}" title="Acompanhar em Minhas oportunidades">${io('star',13)}${seg?'Acompanhando':'Acompanhar'}</button>${f0&&f0.url?`<a class="btn sm ghost" data-act="spLink" href="${esc(f0.url)}" target="_blank" rel="noopener" title="Abrir a fonte">${io('ext',13)}</a>`:''}</div></article>`; }
 VIEWS.opSP=()=>{ if(SPD.st==='') carregarSP(); const F=S.sp;
@@ -515,23 +531,25 @@ VIEWS.opSP=()=>{ if(SPD.st==='') carregarSP(); const F=S.sp;
   const nAba=Object.fromEntries(SPABAS.map(([k])=>[k,spFiltra({...F,aba:k},'_').length]));
   const cO=spConta(F,'orig',o=>o.origem), cE=spConta(F,'est',o=>o.estagio), cB=spConta(F,'bairro',o=>o.bairro), cU=spConta(F,'uso',o=>o.uso), cA=spConta(F,'arq',o=>o.arquitetura);
   const tot=k=>spFiltra(F,k).length;
+  const nN=Object.fromEntries(['0','50','60','70','80'].map(p=>[p,spFiltra({...F,nmin:p}).length]));
   const nP=Object.fromEntries(['90','180','365','0'].map(p=>[p,spFiltra({...F,per:p}).length]));
   const etapas=Object.keys(SPEST).filter(e=>SPD.itens.some(o=>o.estagio===e)).sort((a,b)=>(SPRANK[a]??9)-(SPRANK[b]??9));
   const arq=spArqs(), rank=arq.filter(a=>a.n).sort((a,b)=>b.fase-a.fase||b.livre-a.livre||b.n-a.n).slice(0,10);
   const mud=Object.keys(SP0).filter(k=>k!=='n'&&String(F[k])!==String(SP0[k])).length, ger=SPD.meta?.gerado?new Date(SPD.meta.gerado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
-  return head('Alto padrão SP',`Obras residenciais e comerciais de alto padrão na capital${ger?' · atualizado em '+ger:''}`,`<button class="btn" data-act="spProprias" title="Empresas que constroem as próprias obras">${io('pred')} Construção própria (${spProprias().length})</button>`)+
-   `<section class="sppanel"><div class="sptop"><div class="sps">${io('search',16)}<input id="spQ" value="${esc(F.q)}" placeholder="Buscar por escritório, bairro, rua ou incorporadora" autocomplete="off">${F.q?`<button class="x" data-act="spTira" data-k="q" aria-label="Limpar busca">${io('x',14)}</button>`:''}</div>
+  return head('Alto padrão SP',`Obras residenciais e comerciais de alto padrão na capital${ger?' · atualizado em '+ger:''}`,`<button class="btn" data-act="spNotaCfg" title="Escritórios parceiros, bairros com obra da SAAG e nota mínima do aviso">${io('spark')} Ajustar nota</button><button class="btn" data-act="spProprias" title="Empresas que constroem as próprias obras">${io('pred')} Construção própria (${spProprias().length})</button>`)+
+   `${spAviso()}<section class="sppanel"><div class="sptop"><div class="sps">${io('search',16)}<input id="spQ" value="${esc(F.q)}" placeholder="Buscar por escritório, bairro, rua ou incorporadora" autocomplete="off">${F.q?`<button class="x" data-act="spTira" data-k="q" aria-label="Limpar busca">${io('x',14)}</button>`:''}</div>
      <div class="spres"><b>${nf0.format(L.length)}</b> obra${L.length===1?'':'s'}</div>
      <button class="btn ${mud?'primary':''}" data-act="spLimpar" ${mud?'':'disabled'} title="Voltar todos os filtros ao padrão">${io('x',13)} Limpar filtros${mud?` (${mud})`:''}</button></div>
     <div class="spgrid2">
      ${spSel('aba','Mostrar',SPABAS.map(([k,l])=>[k,l,nAba[k]]),F.aba,'Fase ideal = alto padrão sem construtora, ainda em projeto, aprovação ou lançamento')}
-     ${spSel('orig','Fonte',[['','Todas as fontes',tot('orig')],['alvara','Alvarás da Prefeitura',cO.alvara||0],['noticia','Notícias',cO.noticia||0],['licenca','Licenças ambientais',cO.licenca||0]],F.orig)}
+     ${spSel('orig','Fonte',[['','Todas as fontes',tot('orig')],['alvara','Alvarás da Prefeitura',cO.alvara||0],['diario','Diário Oficial (pedidos)',cO.diario||0],['noticia','Notícias',cO.noticia||0],['licenca','Licenças ambientais',cO.licenca||0]],F.orig)}
      ${spSel('est','Etapa',[['','Todas as etapas',tot('est')],...etapas.map(e=>[e,spCap(e),cE[e]||0])],F.est,'Projeto aprovado = alvará sem execução ainda')}
      ${spSel('bairro','Bairro / distrito',[['','Todos os bairros',tot('bairro')],...Object.entries(cB).sort((a,b)=>b[1]-a[1]).map(([b,n])=>[b,spCap(b),n])],F.bairro)}
      ${spSel('arq','Escritório',[['','Todos os escritórios',tot('arq')],...Object.entries(cA).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([a,n])=>[a,a,n]),...(F.arq&&!cA[F.arq]?[[F.arq,F.arq,0]]:[])],F.arq,'Só aparecem escritórios citados nas obras do filtro atual')}
      ${spSel('uso','Uso',[['','Todos os usos',tot('uso')],...Object.entries(cU).sort((a,b)=>b[1]-a[1]).map(([u,n])=>[u,spCap(u),n])],F.uso)}
      ${spSel('per','Atualizadas em',[['90','Últimos 90 dias',nP['90']],['180','Últimos 6 meses',nP['180']],['365','Último ano',nP['365']],['0','Qualquer data',nP['0']]],F.per)}
-     ${spSel('ord','Ordenar por',[['rec','Mais recentes'],['etapa','Etapa (aprovado primeiro)'],['terreno','Maior terreno / área'],['novo','Entrada no radar']],F.ord)}
+     ${spSel('nmin','Nota mínima',[['0','Qualquer nota',nN['0']],['50','50 ou mais',nN['50']],['60','60 ou mais',nN['60']],['70','70 ou mais',nN['70']],['80','80 ou mais',nN['80']]],F.nmin,'Nota de 0 a 100: porte, encaixe com a SAAG, momento, concorrência e caminho até o decisor')}
+     ${spSel('ord','Ordenar por',[['nota','Nota (melhores primeiro)'],['rec','Mais recentes'],['etapa','Etapa (aprovado primeiro)'],['terreno','Maior terreno / área'],['novo','Entrada no radar']],F.ord)}
     </div></section>
    <div class="spgrid"><div class="splist">${vis.map(spCard).join('')||`<div class="empty"><b>Nenhuma obra com esses filtros</b><button class="btn" data-act="spLimpar" style="margin-top:10px">Limpar filtros</button></div>`}
      ${L.length>vis.length?`<div style="text-align:center;margin-top:6px"><button class="btn" data-act="spMais">Mostrar mais (${nf0.format(L.length-vis.length)})</button></div>`:''}</div>
@@ -578,11 +596,11 @@ ACT.spFicha=d=>{ const o=spAchar(d.id); if(!o) return; S.opf=d.id;
     const arq=x.arquitetura?`<div class="row"><span class="lb">Escritório de arquitetura</span><div class="bt">${ctA?`<div class="ct" style="display:flex;gap:6px;flex-wrap:wrap;width:100%;margin-bottom:4px">${ctA}</div>`:''}<a class="btn sm primary" target="_blank" rel="noopener" href="${lkC(x.arquitetura)}">${io('pred',13)}${esc(x.arquitetura)} no LinkedIn</a><a class="btn sm" target="_blank" rel="noopener" href="${lkP('sócio '+curta(x.arquitetura))}">${io('user',13)}Sócios / arquitetos</a><a class="btn sm" target="_blank" rel="noopener" href="${gS(x.arquitetura+' arquitetura site')}">${io('ext',13)}Site</a><a class="btn sm" target="_blank" rel="noopener" href="${gS(x.arquitetura+' instagram')}">${io('ext',13)}Instagram</a></div></div>`:'';
     const rtsH=(x.rts||[]).length?`<h5>Responsáveis técnicos (alvará oficial)</h5><div class="oppp">${x.rts.map(r=>`<div><span>${esc(SPRTV[r.vinculo]||r.vinculo)}</span><b>${esc(r.nome)}${r.registro?` <small>· ${esc(r.conselho||'Registro')} ${esc(r.registro)}</small>`:''}${r.representante?` <small>· representante: ${esc(r.representante)}</small>`:''}</b><a class="btn sm" target="_blank" rel="noopener" href="${gS('"'+r.nome+'" arquitetura')}">${io('ext',13)}Escritório / site</a><a class="btn sm" target="_blank" rel="noopener" href="${lkP(r.nome)}">${io('user',13)}LinkedIn</a></div>`).join('')}</div>
       <p class="note" style="margin:6px 0 0">${x.execucao_outro?'O responsável pela execução é diferente do autor do projeto: provavelmente a obra já tem construtora ou engenheiro contratado. Vale confirmar com o arquiteto.':(x.rts.some(r=>r.vinculo==='ambos')||(spRtP(x)&&x.rts.some(r=>r.vinculo==='execucao'))?'O autor do projeto também responde pela execução: é comum quando a construtora ainda não foi contratada.':!spRtP(x)?'O alvará publicado só identifica o responsável pela execução.':'Ainda sem responsável pela execução no alvará: a obra provavelmente não tem construtora.')} Dados profissionais publicados pela Prefeitura (De Olho na Obra).</p>`:'';
-    const dicaAlv=x.origem==='alvara'&&!(x.rts||[]).length?`<div class="row"><span class="lb">Quem é o responsável</span><div style="flex:1" class="note">O relatório de alvarás não informa o arquiteto. Caminhos: a placa de obra (obrigatória) traz os responsáveis técnicos pelo projeto e pela execução; o processo ${esc(x.processo||'')}${x.sei?` (SEI ${esc(x.sei)})`:''} pode ser consultado na Prefeitura; e a busca abaixo procura o endereço em notícias e portfólios de arquitetura.<div class="bt" style="margin-top:6px"><a class="btn sm" target="_blank" rel="noopener" href="${gS('"'+(x.endereco||'')+'" '+(x.bairro||'')+' arquitetura projeto')}">${io('ext',13)}Procurar projeto deste endereço</a><a class="btn sm" target="_blank" rel="noopener" href="${gS('"'+(x.processo||'')+'"')}">${io('ext',13)}Procurar o processo</a></div></div></div>`:'';
+    const dicaAlv=(x.origem==='alvara'||x.origem==='diario')&&!(x.rts||[]).length?`<div class="row"><span class="lb">Quem é o responsável</span><div style="flex:1" class="note">O relatório de alvarás não informa o arquiteto. Caminhos: a placa de obra (obrigatória) traz os responsáveis técnicos pelo projeto e pela execução; o processo ${esc(x.processo||'')}${x.sei?` (SEI ${esc(x.sei)})`:''} pode ser consultado na Prefeitura; e a busca abaixo procura o endereço em notícias e portfólios de arquitetura.<div class="bt" style="margin-top:6px"><a class="btn sm" target="_blank" rel="noopener" href="${gS('"'+(x.endereco||'')+'" '+(x.bairro||'')+' arquitetura projeto')}">${io('ext',13)}Procurar projeto deste endereço</a><a class="btn sm" target="_blank" rel="noopener" href="${gS('"'+(x.processo||'')+'"')}">${io('ext',13)}Procurar o processo</a></div></div></div>`:'';
     const corpo=`<div class="opf"><div class="hdr"><span><b>Código:</b> ${esc(x.codigo||'')} · <b>Atualizado:</b> ${fd(x.atualizado)} · <b>No radar desde:</b> ${fd(x.primeira_vez)}</span><span><b>Fonte:</b> ${(SPORIG[x.origem]||['—'])[0]}</span></div>
-      <h5>Dados da obra</h5><div class="kv">${kv('Obra',esc(x.obra),'w3')}${kv('Bairro / distrito',esc(x.bairro||'—'))}${kv('Endereço',esc(x.endereco||(x.residencia_pf?'Residência: só a rua é exibida':'—')))}${kv('Localização',`<a href="https://www.google.com/maps/search/${encodeURIComponent(loc)}" target="_blank" rel="noopener">${io('map',13)} Ver no mapa</a>`)}
+      ${spNotaH(x)}<h5>Dados da obra</h5><div class="kv">${kv('Obra',esc(x.obra),'w3')}${kv('Bairro / distrito',esc(x.bairro||'—'))}${kv('Endereço',esc(x.endereco||(x.residencia_pf?'Residência: só a rua é exibida':'—')))}${kv('Localização',`<a href="https://www.google.com/maps/search/${encodeURIComponent(loc)}" target="_blank" rel="noopener">${io('map',13)} Ver no mapa</a>`)}
        ${kv('Etapa',esc(x.estagio||''))}${kv('Tipo',esc(x.tipo||x.uso||'—'))}${kv('Zoneamento',esc(x.zona||'—'))}${x.area_terreno?kv('Área do terreno',Q(x.area_terreno)+' m²'):''}${x.area_construida_atual?kv('Área construída atual (IPTU)',Q(x.area_construida_atual)+' m²'):''}${x.area_m2?kv('Área do projeto',Q(x.area_m2)+' m²'):''}${x.unidades?kv('Unidades',nf0.format(x.unidades)):''}${x.valor?kv('Valor / VGV',brl(x.valor)):''}
-       ${kv('Arquitetura',esc(x.arquitetura||(spRtP(x)?spRtP(x).nome+' (RT do projeto)':'Não informado')))}${kv('Construtora',x.construtora?esc(x.construtora):(spPropria(x)?'Construção própria (incorporadora)':'<span style="color:#0f9d74">Nenhuma identificada</span>'))}${kv('Incorporadora / empresa',esc(x.incorporadora||'—'))}${x.processo?kv('Processo',esc(x.processo)+(x.sei?' · SEI '+esc(x.sei):'')):''}</div>
+       ${kv('Arquitetura',esc(x.arquitetura||(spRtP(x)?spRtP(x).nome+' (RT do projeto)':'Não informado')))}${kv('Construtora',x.construtora?esc(x.construtora):(spPropria(x)?'Construção própria (incorporadora)':'<span style="color:#0f9d74">Nenhuma identificada</span>'))}${kv('Incorporadora / empresa',esc(x.incorporadora||'—'))}${x.requerente?kv('Requerente na Prefeitura (empresa)',esc(x.requerente)):''}${x.pedido_desde?kv('Pedido na Prefeitura desde',fd(x.pedido_desde)):''}${x.processo?kv('Processo',esc(x.processo)+(x.sei?' · SEI '+esc(x.sei):'')):''}</div>
       ${x.detalhes?`<h5>Detalhes</h5><p class="det">${esc(x.detalhes)}</p>`:''}
       ${(x.eventos||[]).length?`<h5>Histórico do licenciamento</h5><div class="det">${x.eventos.map(e=>`<div>• ${esc(e)}</div>`).join('')}</div>`:''}
       ${rtsH}
@@ -625,7 +643,7 @@ VIEWS.opRel=()=>{ if(DB.st==='') carregar(); if(SPD.st==='') carregarSP(); const
   return head('Relatório de prospecção','Obras marcadas por nível de prospecção, com o resumo de cada oportunidade para o acompanhamento',
     `<button class="btn" data-act="relXlsx" ${L.length?'':'disabled'}>${io('csv')} Exportar Excel</button><button class="btn primary" data-act="relPdf" ${L.length?'':'disabled'}>${io('pdf')} Gerar PDF</button>`)+
    `<div class="rlk"><div><div class="l">Obras marcadas</div><div class="v">${todas.length}</div></div><div><div class="l">Prospecção alta</div><div class="v" style="color:${PZ.alta[1]}">${c('alta')}</div></div><div><div class="l">Prospecção média</div><div class="v" style="color:${PZ.media[1]}">${c('media')}</div></div><div><div class="l">Prospecção baixa</div><div class="v" style="color:${PZ.baixa[1]}">${c('baixa')}</div></div><div><div class="l">Follow-ups hoje ou atrasados</div><div class="v" style="${late?'color:#b42318':''}">${late}</div></div></div>
-   <section class="sppanel" style="margin-bottom:12px"><div class="spgrid2" style="margin-top:0">
+   ${relFunil()}<section class="sppanel" style="margin-bottom:12px"><div class="spgrid2" style="margin-top:0">
     ${sel('niv','Nível',[['','Todos os níveis'],...Object.entries(PZ).map(([k,[l]])=>[k,l+' ('+c(k)+')'])])}
     ${sel('etapa','Etapa do acompanhamento',[['','Todas as etapas'],...ETAPAS])}
     ${sel('orig','Origem',[['','Todos os radares'],['sp','Alto padrão SP'],['radar','Radar de obras privadas']])}
@@ -661,6 +679,35 @@ ACT.relPdf=()=>{ const L=relLista(); const w=window.open('','_blank'); if(!w){ t
    <div class="f">Dados públicos: alvarás e licenças da Prefeitura de São Paulo, notícias e canais comerciais divulgados pelos próprios escritórios. Etapas, anotações e níveis registrados pela equipe.</div>
    <script>setTimeout(()=>print(),400)<\/script></body></html>`); w.document.close(); };
 
+const FON={alvara:'Alvarás',diario:'Diário Oficial',noticia:'Notícias',licenca:'Licenças ambientais',radar:'Radar de obras privadas'};
+function relFunil(){ const T=minhas().map(relAtual); if(!T.length) return '';
+  const fonte=x=>relOrig(x)==='sp'?(x.origem||'noticia'):'radar'; const g={}, P={}, NV={alta:[],media:[],baixa:[]};
+  for(const x of T){ const r=g[fonte(x)]=g[fonte(x)]||{n:0,ct:0,pr:0,ga:0,pe:0}; r.n++; const e=x.etapa||'prospeccao';
+    if(!['prospeccao','perdida'].includes(e)) r.ct++; if(['proposta','negociacao','ganha'].includes(e)) r.pr++; if(e==='ganha') r.ga++;
+    if(e==='perdida'){ r.pe++; const k=x.perda||'Motivo não informado'; P[k]=(P[k]||0)+1; }
+    if(x.prosp&&NV[x.prosp]&&relOrig(x)==='sp'&&x.nota!=null) NV[x.prosp].push(spNota(x).n); }
+  const pct=(a,b)=>b?nf0.format(a/b*100)+'%':'—'; const med=a=>Math.round(a.reduce((s,v)=>s+v,0)/a.length);
+  const rows=Object.entries(g).sort((a,b)=>b[1].n-a[1].n).map(([f,r])=>`<tr><td>${esc(FON[f]||f)}</td><td>${r.n}</td><td>${r.ct}</td><td>${r.pr}</td><td>${r.ga}</td><td>${r.pe}</td><td><b>${pct(r.ga,r.ga+r.pe)}</b></td></tr>`).join('');
+  const cal=Object.entries(NV).filter(([,a])=>a.length).map(([k,a])=>`<span class="pzt" style="--pc:${PZ[k][1]}">${PZ[k][0]}: nota média ${med(a)} (${a.length})</span>`).join(' ');
+  return `<section class="sppanel rfun"><h3>Funil por fonte</h3><div class="rft"><table><thead><tr><th>Fonte</th><th>Acompanhadas</th><th>Em contato</th><th>Com proposta</th><th>Ganhas</th><th>Perdidas</th><th>Conversão</th></tr></thead><tbody>${rows}</tbody></table></div>
+   ${Object.keys(P).length?`<div class="rfp"><b>Perdas por motivo:</b> ${Object.entries(P).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(k)} (${n})`).join(' · ')}</div>`:''}
+   ${cal?`<div class="rfp"><b>Nota x marcação de vocês:</b> ${cal} <span class="note">Se as obras marcadas como alta tiverem nota parecida com as de baixa, use "Ajustar nota" no Alto padrão SP.</span></div>`:''}</section>`; }
+ACT.spVistoOk=()=>{ ls('orcalivre.sp.visto',hoje()); if(S.sp.aba==='novas'){ S.sp.aba='fase'; spSalva(); } render(); toast('Obras novas marcadas como vistas.'); };
+ACT.spNotaCfg=()=>{ const c=ncfg(); modal(()=>dlg('<h2 style="margin:0;font-size:17px">Ajustar a nota das oportunidades</h2>',
+  `<p class="note" style="margin-top:0">A nota vai de 0 a 100 e soma porte (até 25), encaixe com a SAAG (até 20), momento da obra (até 25), concorrência (até 20) e caminho até o decisor (até 10). Aqui entram os pontos que só a SAAG sabe. Os ajustes ficam neste navegador.</p>
+   <label class="field"><span>Escritórios com quem a SAAG já trabalhou (+8 pontos), um por linha</span><textarea id="ncP" rows="5" style="width:100%">${esc(c.parceiros.join('\n'))}</textarea></label>
+   <label class="field" style="margin-top:10px"><span>Bairros onde a SAAG tem obra ativa (+5 pontos), um por linha, como aparecem no radar</span><textarea id="ncB" rows="4" style="width:100%">${esc(c.bairros.join('\n'))}</textarea></label>
+   <label class="field" style="margin-top:10px"><span>Nota mínima para o aviso de obras novas</span><input id="ncM" type="number" min="0" max="100" value="${c.min}"></label>`,
+  `<button class="btn primary" data-act="spNotaSalvar">Salvar</button>`)); };
+ACT.spNotaSalvar=()=>{ const l=id=>($(id)?.value||'').split('\n').map(x=>x.trim()).filter(Boolean); const mn=parseInt($('#ncM')?.value,10); ls('orcalivre.sp.nota',{parceiros:l('#ncP'),bairros:l('#ncB'),min:isNaN(mn)?70:Math.max(0,Math.min(100,mn))}); NCK++; closeModal(); render(); toast('Nota ajustada.'); };
+(()=>{ const st=document.createElement('style'); st.textContent=`.ntb{display:inline-grid;place-items:center;min-width:34px;height:26px;padding:0 6px;border-radius:8px;font:800 13px var(--f-body);color:#fff;background:var(--nc)}
+.spc .c1 .ntb{align-self:center}.ntb.lg{min-width:52px;height:44px;font-size:20px;border-radius:12px;flex:0 0 auto}
+.spc .why{font-size:12px;color:#0f6e56;margin-top:3px;font-weight:600}
+.ntf{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line,#e3e5ee);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.ntf ul{margin:4px 0 0;padding-left:18px;font-size:12.5px}.ntf li.neg{color:#b42318}
+.spav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:color-mix(in srgb,#0f9d74 9%,var(--card,#fff));border:1px solid color-mix(in srgb,#0f9d74 35%,transparent);border-radius:12px;padding:10px 14px;margin-bottom:12px;color:var(--ink)}
+.spav>div{flex:1;min-width:200px}.spav small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.rfun{margin-bottom:12px}.rfun h3{margin:0 0 8px;font-size:14px}.rft{overflow-x:auto}.rft table{border-collapse:collapse;width:100%;font-size:12.5px}.rft th,.rft td{padding:6px 8px;border-bottom:1px solid var(--line,#e3e5ee);text-align:right;white-space:nowrap}.rft th:first-child,.rft td:first-child{text-align:left}.rfp{margin-top:8px;font-size:12.5px}`; document.head.appendChild(st); })();
 const _opF=ACT.opFicha; ACT.opFicha=d=>String(d.id||'').startsWith('SP')?ACT.spFicha(d):_opF(d);
 if(S.view==='opMinhas') carregarSP();
 
