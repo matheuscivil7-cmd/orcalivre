@@ -1,6 +1,7 @@
 {
  "sinapi": {
   "meses": [
+   "2026-11",
    "2026-10",
    "2026-09",
    "2026-08",
@@ -63,11 +64,18 @@
     "an": 57096,
     "emissao": "12/11/2026",
     "conferencia_sp": 0.9798
+   },
+   "2026-11": {
+    "ins": 6373,
+    "comp": 10757,
+    "an": 57401,
+    "emissao": "11/12/2026",
+    "conferencia_sp": 0.9799
    }
   },
   "fonte": "SINAPI – Caixa Econômica Federal (relatórios mensais XLSX)"
  },
- "gerado": "2026-11-13",
+ "gerado": "2026-12-14",
  "pub": {
   "CDHU": {
    "n": "CDHU · São Paulo",
